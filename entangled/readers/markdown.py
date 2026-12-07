@@ -219,11 +219,17 @@ def process_code_block(hooks: list[HookBase], refs: ReferenceMap, code_block: Co
         else:
             raise CodeAttributeError(code_block.origin, "`mode` attribute should have string or integer type")
 
-    ref_name = block_id or target_file
-    if ref_name is None:
+    if block_id is not None:
+        # A qualified id (`#ns::name`) adds to a block in another namespace;
+        # references inside the block are then resolved in that namespace too.
+        name = ReferenceName.from_str(block_id, code_block.namespace)
+        code_block.namespace = name.namespace
+    elif target_file is not None:
+        name = ReferenceName(code_block.namespace, target_file)
+    else:
         origin = code_block.origin
-        ref_name = f"unnamed-{origin.filename.as_posix()}:{origin.line_number}"
-    ref = refs.new_id(code_block.origin.filename, ReferenceName(code_block.namespace, ref_name))
+        name = ReferenceName(code_block.namespace, f"unnamed-{origin.filename.as_posix()}:{origin.line_number}")
+    ref = refs.new_id(code_block.origin.filename, name)
 
     log.debug(f"Read codeblock `{ref}`")
     if target_file:
