@@ -149,3 +149,75 @@ def test_add_to_other_namespace():
     with transaction(fs=fs_cross) as t:
         doc.stitch(t)
     assert fs_cross[Path("b.md")].content == b_before
+
+
+fs_cross_quarto = VirtualFS.from_dict({
+    "a.md": """
+---
+entangled:
+    version: "2.4"
+    style: basic
+    namespace: a
+---
+
+```python
+#| id: test
+# part a
+<<inner>>
+```
+
+```python
+#| id: inner
+# inner a
+```
+
+```python
+#| file: a.py
+<<test>>
+```
+""".strip(),
+
+    "b.md": """
+---
+entangled:
+    version: "2.4"
+    style: basic
+    namespace: b
+---
+
+```python
+#| id: a::test
+# part b
+<<inner>>
+```
+
+```python
+#| id: inner
+# inner b
+```
+""".strip()})
+
+
+def test_add_to_other_namespace_quarto():
+    doc = Document()
+
+    with transaction(fs=fs_cross_quarto) as t:
+        doc.config |= ConfigUpdate(version="2.4", annotation=AnnotationMethod.NAKED)
+        doc.load_source(t, Path("a.md"))
+        doc.load_source(t, Path("b.md"))
+
+        refs = doc.reference_map
+        cb = [refs[r] for r in refs.select_by_name(ReferenceName.from_str("a::test"))]
+        assert [c.source.splitlines()[0] for c in cb] == ["# part a", "# part b"]
+        assert not refs.has_name(ReferenceName.from_str("b::a::test"))
+
+        source, _ = doc.target_text(Path("a.py"))
+        assert source.splitlines() == ["# part a", "# inner a", "# part b", "# inner a"]
+
+        # stitching needs annotated output
+        doc.tangle(t, AnnotationMethod.STANDARD)
+
+    b_before = fs_cross_quarto[Path("b.md")].content
+    with transaction(fs=fs_cross_quarto) as t:
+        doc.stitch(t)
+    assert fs_cross_quarto[Path("b.md")].content == b_before
