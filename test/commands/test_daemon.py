@@ -152,11 +152,12 @@ def test_daemon(tmp_path: Path):
 def test_daemon_tangle_root_outside_cwd(tmp_path: Path):
     """Targets outside the working directory are watched after they are
     created, which requires the watch to be restarted."""
+    tmp_path = tmp_path.resolve()
     project = tmp_path / "project"
     out = tmp_path / "out"
     project.mkdir()
     (project / "entangled.toml").write_text(
-        f'version = "2.4"\nstyle = "basic"\ntangle_root = "{out}"\n')
+        f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{out}'\n")
     target = out / "src" / "hello.py"
     with chdir(project):
         configure(debug=True)

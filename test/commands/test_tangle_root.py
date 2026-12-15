@@ -9,6 +9,7 @@ from watchfiles import Change
 from entangled.commands.sync import run_sync
 from entangled.commands.watch import watch_set
 from entangled.config import Config, ConfigUpdate
+from entangled.utility import localize_path
 
 DOC_MD = """
 ```python
@@ -19,7 +20,8 @@ print("hello")
 
 
 def config(tangle_root: str) -> str:
-    return f'version = "2.4"\nstyle = "basic"\ntangle_root = "{tangle_root}"\n'
+    # A TOML literal string, so that Windows backslashes are not escapes.
+    return f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{tangle_root}'\n"
 
 
 def edit(path: Path, old: str, new: str):
@@ -45,6 +47,9 @@ def test_relative_tangle_root(tmp_path: Path):
 
 
 def test_tangle_root_outside_cwd(tmp_path: Path):
+    # Resolved, as the tangle root is; on Windows `tmp_path` may contain 8.3
+    # short names.
+    tmp_path = tmp_path.resolve()
     project = tmp_path / "project"
     out = tmp_path / "out"
     project.mkdir()
@@ -56,7 +61,7 @@ def test_tangle_root_outside_cwd(tmp_path: Path):
         assert target.exists()
 
         db = json.loads((project / ".entangled" / "filedb.json").read_text())
-        assert str(target) in db["targets"]
+        assert target.as_posix() in db["targets"]
 
         edit(target, 'print("hello")', 'print("goodbye")')
         run_sync()
@@ -77,6 +82,9 @@ def test_tangle_root_outside_cwd(tmp_path: Path):
 
 
 def test_watch_set_collapses_nested_dirs(tmp_path: Path):
+    # Resolved, as the tangle root is; on Windows `tmp_path` may contain 8.3
+    # short names.
+    tmp_path = tmp_path.resolve()
     project = tmp_path / "project"
     out = tmp_path / "out"
     project.mkdir()
@@ -111,3 +119,17 @@ def test_absolute_tangle_root_not_logged(tmp_path: Path, caplog: pytest.LogCaptu
     with caplog.at_level(logging.INFO):
         _ = Config() | ConfigUpdate(version="2.4", tangle_root=str(tmp_path))
     assert "Relative tangle root" not in caplog.text
+
+
+def test_localize_path_with_unresolved_cwd(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+    """The working directory may be reported in a form other than the resolved
+    one (symlinks, Windows 8.3 short names); targets inside it under the
+    canonical tangle root must still be stored relative."""
+    real = tmp_path.resolve() / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    monkeypatch.setattr(Path, "cwd", classmethod(lambda cls: link))
+    assert localize_path(real / "src" / "x.py") == Path("src/x.py")
+    assert localize_path(link / "src" / "x.py") == Path("src/x.py")
+    assert localize_path(tmp_path.resolve() / "other.py").is_absolute()

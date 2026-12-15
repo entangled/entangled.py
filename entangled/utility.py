@@ -21,9 +21,16 @@ def ensure_parent(path: Path) -> Path:
 def localize_path(path: Path) -> Path:
     """Express an absolute `path` relative to the current working directory if
     it lies inside it. Paths outside the working directory stay absolute, and
-    relative paths are returned unchanged."""
-    if path.is_absolute() and path.is_relative_to(cwd := Path.cwd()):
-        return path.relative_to(cwd)
+    relative paths are returned unchanged.
+
+    The working directory is compared both as reported and resolved, since
+    canonical paths (such as the tangle root) may spell it differently, e.g.
+    through symlinks or Windows 8.3 short names."""
+    if path.is_absolute():
+        cwd = Path.cwd()
+        for base in (cwd, cwd.resolve()):
+            if path.is_relative_to(base):
+                return path.relative_to(base)
     return path
 
 
