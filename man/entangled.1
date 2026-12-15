@@ -307,6 +307,14 @@ read.
 (\f[CR]list[string]\f[R]) sets a list of glob patterns to exclude from
 reading.
 .TP
+\f[CR]tangle_root\f[R]
+(\f[CR]string\f[R]) (default: the current working directory) the
+directory that \f[CR]file\f[R] targets are tangled into, and read back
+from when stitching.
+A leading \f[CR]\(ti\f[R] is expanded to the home directory.
+A relative path is resolved against the current working directory when
+the configuration is read, and the resolved path is logged.
+.TP
 \f[CR]annotation\f[R]
 (\f[CR]string\f[R]: \f[CR]standard\f[R] | \f[CR]naked\f[R] |
 \f[CR]supplemented\f[R]) sets the method for annotating tangled files.
