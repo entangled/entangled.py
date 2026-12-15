@@ -5,6 +5,8 @@ from typing import override
 from datetime import datetime
 from pathlib import Path
 
+from ..utility import localize_path
+
 import hashlib
 import os
 import logging
@@ -67,6 +69,4 @@ class FileData:
 
 
 def stat(path: Path) -> FileData | None:
-    if path.is_absolute():
-        path = path.relative_to(Path.cwd())
-    return FileData.from_path(path)
+    return FileData.from_path(localize_path(path))

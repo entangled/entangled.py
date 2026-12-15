@@ -18,7 +18,7 @@ log = logger()
 @dataclass
 class Context:
     fs: AbstractFileCache = field(default_factory=FileCache)
-    config: Config = Config()
+    config: Config = field(default_factory=Config)
     _hook_states: dict[str, HookBase.State] = field(default_factory=dict)
     _hooks: dict[str, HookBase] = field(default_factory=dict)
 

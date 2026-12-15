@@ -1,7 +1,8 @@
 from threading import Event
 from pathlib import Path
 
-from ..status import find_watch_dirs
+from ..config import Config, read_config
+from ..io import FileCache
 from ..logging import logger
 
 from .sync import run_sync
@@ -15,9 +16,19 @@ log = logger()
 
 
 def watch_filter(change: watchfiles.Change, path: str) -> bool:
-    if Path(path).relative_to(Path.cwd()).as_posix().startswith(".entangled"):
+    if Path(path).is_relative_to(Path.cwd() / ".entangled"):
         return False
     return True
+
+
+def watch_dirs() -> list[Path]:
+    """The working directory, plus the tangle root if it lies outside of it."""
+    cwd = Path.cwd()
+    tangle_root = (Config() | read_config(FileCache())).tangle_root
+    if tangle_root.is_relative_to(cwd):
+        return [cwd]
+    tangle_root.mkdir(parents=True, exist_ok=True)
+    return [cwd, tangle_root]
 
 
 def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
@@ -35,9 +46,9 @@ def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
         log.debug("Setting start event")
         _start_event.set()
 
-    dirs = "."  # find_watch_dirs()
+    dirs = watch_dirs()
 
-    for changes in watchfiles.watch(dirs, stop_event=_stop_event, watch_filter=watch_filter):
+    for changes in watchfiles.watch(*dirs, stop_event=_stop_event, watch_filter=watch_filter):
         log.debug(changes)
         try:
             run_sync()

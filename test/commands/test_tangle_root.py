@@ -1,0 +1,85 @@
+from contextlib import chdir
+from pathlib import Path
+import json
+import logging
+
+import pytest
+
+from entangled.commands.sync import run_sync
+from entangled.commands.watch import watch_dirs
+from entangled.config import Config, ConfigUpdate
+
+DOC_MD = """
+```python
+#| file: src/hello.py
+print("hello")
+```
+""".lstrip()
+
+
+def config(tangle_root: str) -> str:
+    return f'version = "2.4"\nstyle = "basic"\ntangle_root = "{tangle_root}"\n'
+
+
+def edit(path: Path, old: str, new: str):
+    path.write_text(path.read_text().replace(old, new))
+
+
+def test_relative_tangle_root(tmp_path: Path):
+    (tmp_path / "entangled.toml").write_text(config("build"))
+    (tmp_path / "doc.md").write_text(DOC_MD)
+    with chdir(tmp_path):
+        run_sync()
+        target = tmp_path / "build" / "src" / "hello.py"
+        assert target.exists()
+        assert not (tmp_path / "src").exists()
+
+        # Inside the working directory, the file DB keeps relative paths.
+        db = json.loads((tmp_path / ".entangled" / "filedb.json").read_text())
+        assert "build/src/hello.py" in db["targets"]
+
+        edit(target, 'print("hello")', 'print("goodbye")')
+        run_sync()
+        assert 'print("goodbye")' in (tmp_path / "doc.md").read_text()
+
+
+def test_tangle_root_outside_cwd(tmp_path: Path):
+    project = tmp_path / "project"
+    out = tmp_path / "out"
+    project.mkdir()
+    (project / "entangled.toml").write_text(config(str(out)))
+    (project / "doc.md").write_text(DOC_MD)
+    with chdir(project):
+        run_sync()
+        target = out / "src" / "hello.py"
+        assert target.exists()
+
+        db = json.loads((project / ".entangled" / "filedb.json").read_text())
+        assert str(target) in db["targets"]
+
+        edit(target, 'print("hello")', 'print("goodbye")')
+        run_sync()
+        assert 'print("goodbye")' in (project / "doc.md").read_text()
+
+        # Removing the target from the markdown deletes the orphan.
+        (project / "doc.md").write_text("nothing here\n")
+        run_sync()
+        assert not target.exists()
+
+        assert watch_dirs() == [project, out]
+
+
+def test_relative_tangle_root_is_canonical(tmp_path: Path, caplog: pytest.LogCaptureFixture):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real")
+    with chdir(tmp_path), caplog.at_level(logging.INFO):
+        cfg = Config() | ConfigUpdate(version="2.4", tangle_root="link/../link/sub")
+    assert cfg.tangle_root == (tmp_path / "real" / "sub").resolve()
+    assert cfg.tangle_root.is_absolute()
+    assert "Relative tangle root" in caplog.text
+
+
+def test_absolute_tangle_root_not_logged(tmp_path: Path, caplog: pytest.LogCaptureFixture):
+    with caplog.at_level(logging.INFO):
+        _ = Config() | ConfigUpdate(version="2.4", tangle_root=str(tmp_path))
+    assert "Relative tangle root" not in caplog.text

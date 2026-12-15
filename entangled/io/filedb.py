@@ -15,7 +15,7 @@ from filelock import FileLock
 from entangled.errors.user import HelpfulUserError
 
 from ..version import __version__
-from ..utility import ensure_parent
+from ..utility import ensure_parent, localize_path
 from .virtual import AbstractFileCache, FileCache
 from .stat import Stat, hexdigest
 
@@ -57,14 +57,12 @@ class FileDB(Struct):
                 if Path(p) not in fs or fs[Path(p)].stat != known_stat)
 
     def create_target(self, fs: AbstractFileCache, path: Path):
-        if path.is_absolute():
-            path = path.relative_to(Path.cwd())
+        path = localize_path(path)
         self.update(fs, path)
         self.targets.add(path.as_posix())
 
     def update(self, fs: AbstractFileCache, path: Path):
-        if path.is_absolute():
-            path = path.relative_to(Path.cwd())
+        path = localize_path(path)
         if path in fs:
             self.files[path.as_posix()] = fs[path].stat
 

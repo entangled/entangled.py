@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from copy import copy
 from dataclasses import dataclass, field
+from pathlib import Path
 from .version import Version
 from .language import Language, languages
 from .markers import Markers, default_markers
@@ -9,7 +10,24 @@ from .annotation_method import AnnotationMethod
 from .namespace_default import NamespaceDefault
 from .config_update import ConfigUpdate, prefab_config
 
+from ..logging import logger
+
 from brei import Program
+
+
+log = logger()
+
+
+def canonical_tangle_root(path_str: str) -> Path:
+    """Expand `~` and make the tangle root canonical (absolute, symlinks
+    resolved). A relative tangle root is resolved against the current working
+    directory; since that makes the result depend on where Entangled is run,
+    this is logged."""
+    path = Path(path_str).expanduser()
+    canonical = path.resolve()
+    if not path.is_absolute():
+        log.info("Relative tangle root `%s` resolved to `%s`", path_str, canonical)
+    return canonical
 
 
 @dataclass(frozen=True)
@@ -34,6 +52,9 @@ class Config:
             indicating markdown source locations.
         hooks: List of enabled hooks.
         hook: Sub-config of hooks.
+        brei: Brei workflow program.
+        tangle_root: Root directory relative to which targets are tangled.
+            Defaults to the current working directory.
     """
     version: Version = Version((2, 0))
     languages: dict[str, Language] = field(default_factory=lambda: {
@@ -54,6 +75,7 @@ class Config:
     hooks: set[str] = field(default_factory=lambda: { "shebang" })
     hook: dict[str, object] = field(default_factory=dict)
     brei: Program = field(default_factory=Program)
+    tangle_root: Path = field(default_factory=Path.cwd)
 
     def get_language(self, lang_id: str) -> Language | None:
         return self.languages.get(lang_id, None)
@@ -89,6 +111,8 @@ class Config:
 
         hook = x.hook if update.hook is None else x.hook | update.hook
         brei = x.brei if update.brei is None else update.brei
+        tangle_root = x.tangle_root if update.tangle_root is None \
+            else canonical_tangle_root(update.tangle_root)
 
         hooks = copy(x.hooks)
         for uh in update.hooks:
@@ -102,4 +126,4 @@ class Config:
         return Config(
             version, languages, markers, watch_list, ignore_list,
             annotation_format, annotation, use_line_directives,
-            namespace_default, namespace, hooks, hook, brei)
+            namespace_default, namespace, hooks, hook, brei, tangle_root)

@@ -253,6 +253,10 @@ Configuration should match the following scheme:
 
 : (`list[string]`) sets a list of glob patterns to exclude from reading.
 
+`tangle_root`
+
+: (`string`) (default: the current working directory) the directory that `file` targets are tangled into, and read back from when stitching. A leading `~` is expanded to the home directory. A relative path is resolved against the current working directory when the configuration is read, and the resolved path is logged.
+
 `annotation`
 
 : (`string`: `standard` | `naked` | `supplemented`) sets the method for annotating tangled files.
