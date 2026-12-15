@@ -27,6 +27,7 @@ class ConfigUpdate(Struct):
         hooks: additive, prepend a `~` character to disable a hook).
         hook: merged with `|` operator (overrides one deep).
         brei: overrides (TODO: implement merge, requires updating Brei).
+        tangle_root: overrides; a leading `~` is expanded to the home directory.
     """
     version: str
     style: DocumentStyle | None = None
@@ -44,6 +45,7 @@ class ConfigUpdate(Struct):
     hooks: list[str] = field(default_factory=list)
     hook: dict[str, object] | None = None
     brei: Program | None = None
+    tangle_root: str | None = None
 
 
 prefab_config: dict[DocumentStyle, ConfigUpdate] = {

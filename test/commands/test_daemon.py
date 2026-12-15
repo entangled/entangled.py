@@ -146,3 +146,38 @@ def test_daemon(tmp_path: Path):
             stop.set()
             t.join()
             time.sleep(0.1)
+
+
+@pytest.mark.timeout(10)
+def test_daemon_tangle_root_outside_cwd(tmp_path: Path):
+    """Targets outside the working directory are watched after they are
+    created, which requires the watch to be restarted."""
+    tmp_path = tmp_path.resolve()
+    project = tmp_path / "project"
+    out = tmp_path / "out"
+    project.mkdir()
+    (project / "entangled.toml").write_text(
+        f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{out}'\n")
+    target = out / "src" / "hello.py"
+    with chdir(project):
+        configure(debug=True)
+        stop = threading.Event()
+        start = threading.Event()
+        t = threading.Thread(target=_watch, args=(stop, start))
+        try:
+            t.start()
+            start.wait()
+            Path("main.md").write_text(
+                "```python\n#| file: src/hello.py\nprint(\"hello\")\n```\n")
+            assert wait_for_file(target)
+
+            md_stat = stat(Path("main.md"))
+            # Give the watch time to restart with the new directory.
+            time.sleep(0.5)
+            target.write_text(target.read_text().replace('print("hello")', 'print("goodbye")'))
+            assert wait_for_stat_diff(md_stat, "main.md")
+            assert 'print("goodbye")' in Path("main.md").read_text()
+        finally:
+            stop.set()
+            t.join()
+            time.sleep(0.1)
