@@ -1,8 +1,8 @@
+from dataclasses import dataclass
 from threading import Event
 from pathlib import Path
 
-from ..config import Config, read_config
-from ..io import FileCache
+from ..io import filedb
 from ..logging import logger
 
 from .sync import run_sync
@@ -15,45 +15,61 @@ import watchfiles
 log = logger()
 
 
-def watch_filter(change: watchfiles.Change, path: str) -> bool:
-    if Path(path).is_relative_to(Path.cwd() / ".entangled"):
-        return False
-    return True
+@dataclass(frozen=True)
+class WatchSet:
+    """What to watch: the working directory, plus the directories of managed
+    files that lie outside of it, as recorded in the file DB."""
+    dirs: tuple[Path, ...]
+    outside: frozenset[Path]
+
+    def filter(self, change: watchfiles.Change, path: str) -> bool:  # pyright: ignore[reportUnusedParameter]
+        p = Path(path)
+        cwd = self.dirs[0]
+        if p.is_relative_to(cwd):
+            return not p.is_relative_to(cwd / ".entangled")
+        # Outside the working directory, only managed files are of interest.
+        return p in self.outside
 
 
-def watch_dirs() -> list[Path]:
-    """The working directory, plus the tangle root if it lies outside of it."""
+def watch_set() -> WatchSet:
     cwd = Path.cwd()
-    tangle_root = (Config() | read_config(FileCache())).tangle_root
-    if tangle_root.is_relative_to(cwd):
-        return [cwd]
-    tangle_root.mkdir(parents=True, exist_ok=True)
-    return [cwd, tangle_root]
+    with filedb(readonly=True) as db:
+        # Managed paths inside the working directory are stored relative.
+        outside = frozenset(p for p in db.managed_files if p.is_absolute())
+    parents = {p.parent for p in outside if p.parent.is_dir()}
+    # Watching is recursive, so nested directories are covered by their parent.
+    dirs = sorted(d for d in parents
+                  if not any(d != o and d.is_relative_to(o) for o in parents))
+    return WatchSet((cwd, *dirs), outside)
 
 
 def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
     """Keep a loop running, watching for changes. This interface is separated
     from the CLI one, so that it can be tested using threading instead of
     subprocess."""
-
-    def stop() -> bool:
-        return _stop_event is not None and _stop_event.is_set()
-
     log.debug("Running daemon")
     run_sync()
+    ws = watch_set()
 
     if _start_event is not None:
         log.debug("Setting start event")
         _start_event.set()
 
-    dirs = watch_dirs()
-
-    for changes in watchfiles.watch(*dirs, stop_event=_stop_event, watch_filter=watch_filter):
-        log.debug(changes)
-        try:
-            run_sync()
-        except UserError as e:
-            logger().error(e, exc_info=False)
+    # Syncing may add or remove targets outside the working directory; when it
+    # does, restart watching with the updated set of directories.
+    while True:
+        log.debug("Watching %s", ", ".join(map(str, ws.dirs)))
+        for changes in watchfiles.watch(*ws.dirs, stop_event=_stop_event, watch_filter=ws.filter):
+            log.debug(changes)
+            try:
+                run_sync()
+            except UserError as e:
+                logger().error(e, exc_info=False)
+            if (new_ws := watch_set()) != ws:
+                ws = new_ws
+                break
+        else:
+            return
 
 
 @main.command()

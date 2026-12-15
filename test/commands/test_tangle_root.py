@@ -4,9 +4,10 @@ import json
 import logging
 
 import pytest
+from watchfiles import Change
 
 from entangled.commands.sync import run_sync
-from entangled.commands.watch import watch_dirs
+from entangled.commands.watch import watch_set
 from entangled.config import Config, ConfigUpdate
 
 DOC_MD = """
@@ -61,12 +62,39 @@ def test_tangle_root_outside_cwd(tmp_path: Path):
         run_sync()
         assert 'print("goodbye")' in (project / "doc.md").read_text()
 
+        ws = watch_set()
+        assert ws.dirs == (project, out / "src")
+        assert ws.filter(Change.modified, str(target))
+        assert not ws.filter(Change.modified, str(out / "src" / "other.py"))
+        assert ws.filter(Change.modified, str(project / "doc.md"))
+        assert not ws.filter(Change.modified, str(project / ".entangled" / "filedb.json"))
+
         # Removing the target from the markdown deletes the orphan.
         (project / "doc.md").write_text("nothing here\n")
         run_sync()
         assert not target.exists()
+        assert watch_set().dirs == (project,)
 
-        assert watch_dirs() == [project, out]
+
+def test_watch_set_collapses_nested_dirs(tmp_path: Path):
+    project = tmp_path / "project"
+    out = tmp_path / "out"
+    project.mkdir()
+    (project / "entangled.toml").write_text(config(str(out)))
+    (project / "doc.md").write_text(DOC_MD + """
+```python
+#| file: top.py
+pass
+```
+
+```python
+#| file: src/deeper/x.py
+pass
+```
+""")
+    with chdir(project):
+        run_sync()
+        assert watch_set().dirs == (project, out)
 
 
 def test_relative_tangle_root_is_canonical(tmp_path: Path, caplog: pytest.LogCaptureFixture):
