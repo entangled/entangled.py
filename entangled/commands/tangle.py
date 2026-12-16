@@ -13,7 +13,10 @@ from ..interface import Context, Document
               help="annotation method")
 @click.option("-f", "--force", is_flag=True, help="force overwriting existing files")
 @click.option("-s", "--show", is_flag=True, help="only show what would happen")
-def tangle(*, annotate: AnnotationMethod | None = None, force: bool = False, show: bool = False):
+@click.option("--unsafe", is_flag=True,
+              help="allow writing outside the project directory for this run")
+def tangle(*, annotate: AnnotationMethod | None = None, force: bool = False, show: bool = False,
+           unsafe: bool = False):
     if show:
         mode = TransactionMode.SHOW
     elif force:
@@ -21,14 +24,15 @@ def tangle(*, annotate: AnnotationMethod | None = None, force: bool = False, sho
     else:
         mode = TransactionMode.FAIL
 
-    do_tangle(annotate=annotate, mode=mode, skip_post_tangle=False)
+    do_tangle(annotate=annotate, mode=mode, skip_post_tangle=False, unsafe=unsafe)
 
 
 def do_tangle(*,
     annotate: AnnotationMethod | None = None,
     mode: TransactionMode = TransactionMode.FAIL,
     fs: AbstractFileCache | None = None,
-    skip_post_tangle: bool = True):
+    skip_post_tangle: bool = True,
+    unsafe: bool = False):
     """Tangle codes from the documentation."""
 
     if fs is None:
@@ -36,7 +40,7 @@ def do_tangle(*,
 
     doc = Document(context=Context(fs=fs))
 
-    with transaction(mode, fs=fs) as t:
+    with transaction(mode, fs=fs, guard=doc.guard(unsafe)) as t:
         doc.load(t)
         doc.tangle(t, annotate)
         t.clear_orphans()

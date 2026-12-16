@@ -3,7 +3,7 @@ from pathlib import PurePath, Path
 
 from ..config import Config, ConfigUpdate, get_input_files, read_config, AnnotationMethod
 from ..model import ReferenceMap, ReferenceId, tangle_ref, Content, content_to_text
-from ..io import AbstractFileCache, FileCache, Transaction
+from ..io import AbstractFileCache, FileCache, Transaction, PathGuard
 from ..readers import code
 from ..iterators import numbered_lines, run_generator
 from ..logging import logger
@@ -35,6 +35,12 @@ class Document:
     def __post_init__(self):
         self.config |= read_config(self.context.fs)
 
+    def guard(self, unsafe: bool = False) -> PathGuard:
+        """The `PathGuard` for transactions on this document: writes are
+        restricted to the project directory and the configured
+        `allowed_roots`, unless `unsafe` is set."""
+        return PathGuard.create(self.config.allowed_roots, unsafe)
+
     def input_files(self):
         return get_input_files(self.context.fs, self.config)
 
@@ -65,7 +71,8 @@ class Document:
         main_block = self.reference_map[refs[0]]
         annotation = self.config.annotation if annotation is None else annotation
         text, deps = tangle_ref(self.reference_map, ref_name, annotation)
-        t.write(self.target_path(target), text, map(Path, deps), main_block.mode)
+        t.write(self.target_path(target), text, map(Path, deps), main_block.mode,
+                origin=main_block.origin)
 
     def load_source(self, t: Transaction, path: Path) -> ConfigUpdate | None:
         reader = markdown(self.context, self.reference_map, numbered_lines(path, t.read(path)))

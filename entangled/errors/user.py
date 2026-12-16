@@ -85,3 +85,14 @@ class StitchConflict(UserError):
         a, b = self.files
         return (f"code block `{self.reference}` was changed differently in "
                 f"`{a}` and `{b}`; resolve this by hand")
+
+
+class OutsideProjectError(HelpfulUserError):
+    """A transaction would write outside the project directory and the
+    allowed roots. Exits with a non-zero status."""
+    def __init__(self, targets: list[Path]):
+        super().__init__(
+            f"refusing to write {len(targets)} file(s) outside the project "
+            "directory, nothing was done; use `--unsafe` to allow this once, or add "
+            "the directories to `allowed_roots` in `entangled.toml`")
+        self.targets: list[Path] = targets

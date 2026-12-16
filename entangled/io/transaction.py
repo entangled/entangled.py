@@ -11,6 +11,10 @@ from typing import override
 
 from ..utility import cat_maybes
 from ..errors.internal import InternalError
+from ..errors.user import OutsideProjectError
+from ..text_location import TextLocation
+
+from .guard import PathGuard, resolve_target
 
 from .stat import Stat, hexdigest
 from .virtual import AbstractFileCache, FileCache, VirtualFS
@@ -133,6 +137,45 @@ class Delete(Action):
         return f"delete `{self.target}`"
 
 
+class Forget(Action):
+    """Stop managing a file without deleting it. Used for orphans outside the
+    project directory: those are never deleted automatically."""
+    @override
+    def conflict(self, fs: AbstractFileCache, db: FileDB) -> Conflict | None:
+        return None
+
+    @override
+    def add_to_db(self, fs: AbstractFileCache, db: FileDB):
+        del db[self.target]
+
+    @override
+    def run(self, fs: AbstractFileCache):
+        pass
+
+    @override
+    def __str__(self):
+        return f"forget `{self.target}` (outside the project, not deleted)"
+
+
+@dataclass(frozen=True)
+class Violation:
+    """A write to a path outside the allowed roots."""
+    target: Path
+    origin: TextLocation | None
+    sources: list[Path]
+
+    @override
+    def __str__(self):
+        resolved = resolve_target(self.target)
+        if self.origin is not None:
+            source = f" (from `{self.origin}`)"
+        elif self.sources:
+            source = f" (from {', '.join(f'`{s}`' for s in self.sources)})"
+        else:
+            source = ""
+        return f"refusing to write `{resolved}`{source}: outside the project directory"
+
+
 @dataclass
 class Transaction:
     """
@@ -142,17 +185,25 @@ class Transaction:
     """
     db: FileDB
     fs: AbstractFileCache = field(default_factory=FileCache)
+    guard: PathGuard = field(default_factory=PathGuard)
     updates: list[Path] = field(default_factory=list)
     actions: list[Action] = field(default_factory=list)
     passed: set[Path] = field(default_factory=set)
+    violations: list[Violation] = field(default_factory=list)
 
     def update(self, path: Path):
         self.updates.append(path)
 
-    def write(self, path: Path, content: str, sources: Iterable[Path], mode: int | None = None):
+    def write(self, path: Path, content: str, sources: Iterable[Path], mode: int | None = None,
+              origin: TextLocation | None = None):
+        """Plan writing `content` to `path`. A path outside the allowed roots
+        is recorded as a violation, which makes the transaction fail."""
         if path in self.passed:
             raise InternalError("Path is being written to twice", [path])
         self.passed.add(path)
+        if not self.guard.allows(path):
+            self.violations.append(Violation(path, origin, list(sources)))
+            return
         if path not in self.db:
             logging.debug("creating target `%s`", path)
             self.actions.append(Create(path, content, mode, list(sources)))
@@ -171,8 +222,15 @@ class Transaction:
             return
 
         logging.info("orphans found: `%s`", ", ".join(map(str, orphans)))
-        for p in orphans:
-            self.actions.append(Delete(p))
+        for p in sorted(orphans):
+            if self.guard.inside_project(p):
+                self.actions.append(Delete(p))
+            else:
+                logging.warning(
+                    "orphan `%s` lies outside the project; it is no longer managed "
+                    "by Entangled, but not deleted: remove it by hand if unwanted",
+                    resolve_target(p))
+                self.actions.append(Forget(p))
 
     def check_conflicts(self) -> list[Conflict]:
         return list(cat_maybes(a.conflict(self.fs, self.db) for a in self.actions))
@@ -187,6 +245,8 @@ class Transaction:
             logging.info(str(a))
         for c in self.check_conflicts():
             logging.warning(str(c))
+        for v in self.violations:
+            logging.error(str(v))
 
     def run(self):
         for a in self.actions:
@@ -220,9 +280,15 @@ class TransactionMode(Enum):
 
 
 @contextmanager
-def transaction(mode: TransactionMode = TransactionMode.FAIL, fs: AbstractFileCache | None = None):
+def transaction(mode: TransactionMode = TransactionMode.FAIL, fs: AbstractFileCache | None = None,
+                guard: PathGuard | None = None):
+    """Open a transaction. Writes outside the roots allowed by `guard` (by
+    default only the project directory) make the transaction fail, in any mode
+    other than `SHOW` and `RESETDB`, which do not write files."""
     if fs is None:
         fs = FileCache()
+    if guard is None:
+        guard = PathGuard()
 
     with filedb(
             writeonly = (mode == TransactionMode.RESETDB),
@@ -230,7 +296,7 @@ def transaction(mode: TransactionMode = TransactionMode.FAIL, fs: AbstractFileCa
         if mode == TransactionMode.RESETDB:
             db.clear()
 
-        tr = Transaction(db, fs)
+        tr = Transaction(db, fs, guard)
 
         logging.debug("Open transaction")
         yield tr
@@ -247,6 +313,13 @@ def transaction(mode: TransactionMode = TransactionMode.FAIL, fs: AbstractFileCa
                 tr.updatedb()
                 return
 
+            case _:
+                pass
+
+        if tr.violations:
+            raise OutsideProjectError([v.target for v in tr.violations])
+
+        match mode:
             case TransactionMode.FAIL:
                 if not tr.all_ok():
                     logging.error(

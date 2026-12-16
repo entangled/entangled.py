@@ -71,6 +71,15 @@ Each command has its own arguments and flags that can be inspected using `entang
 
 : Transform Markdown for rendering by documentation tools. Use `--list-filters` to see available filters.
 
+WRITING OUTSIDE THE PROJECT
+===========================
+
+The `tangle`, `stitch`, `sync` and `watch` commands only write to, and delete, files inside the project directory (the current working directory). Symbolic links are resolved before checking. A document that names a target outside the project, through an absolute path, `..`, a symlink or a `tangle_root` elsewhere, makes the command fail without writing anything; the error names the resolved path and the location in the Markdown source.
+
+To allow this anyway, either pass `--unsafe` to allow it for a single run, or list the directories that may be written to in `allowed_roots` in `entangled.toml`. The `allowed_roots` setting is not accepted in a Markdown header, so a document cannot grant itself this permission.
+
+A file outside the project that is no longer tangled is never deleted: Entangled stops managing it and prints a warning, so you can remove it by hand.
+
 WRITING PROGRAMS
 ================
 
@@ -255,7 +264,11 @@ Configuration should match the following scheme:
 
 `tangle_root`
 
-: (`string`) (default: the current working directory) the directory that `file` targets are tangled into, and read back from when stitching. A leading `~` is expanded to the home directory. A relative path is resolved against the current working directory when the configuration is read, and the resolved path is logged.
+: (`string`) (default: the current working directory) the directory that `file` targets are tangled into, and read back from when stitching. A leading `~` is expanded to the home directory. A relative path is resolved against the current working directory when the configuration is read, and the resolved path is logged. A tangle root outside the project directory also requires `allowed_roots` or `--unsafe`, see WRITING OUTSIDE THE PROJECT.
+
+`allowed_roots`
+
+: (`list[string]`) (default: empty) directories outside the project directory that may be written to. A leading `~` is expanded to the home directory. Only accepted in `entangled.toml` or `pyproject.toml`, not in a Markdown header. For example: `allowed_roots = ["~/.config/niri", "~/.config/waybar"]`.
 
 `annotation`
 

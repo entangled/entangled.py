@@ -55,6 +55,8 @@ class Config:
         brei: Brei workflow program.
         tangle_root: Root directory relative to which targets are tangled.
             Defaults to the current working directory.
+        allowed_roots: Canonical directories outside the project that may be
+            written to.
     """
     version: Version = Version((2, 0))
     languages: dict[str, Language] = field(default_factory=lambda: {
@@ -76,6 +78,7 @@ class Config:
     hook: dict[str, object] = field(default_factory=dict)
     brei: Program = field(default_factory=Program)
     tangle_root: Path = field(default_factory=Path.cwd)
+    allowed_roots: tuple[Path, ...] = ()
 
     def get_language(self, lang_id: str) -> Language | None:
         return self.languages.get(lang_id, None)
@@ -113,6 +116,8 @@ class Config:
         brei = x.brei if update.brei is None else update.brei
         tangle_root = x.tangle_root if update.tangle_root is None \
             else canonical_tangle_root(update.tangle_root)
+        allowed_roots = x.allowed_roots if update.allowed_roots is None \
+            else tuple(Path(r).expanduser().resolve() for r in update.allowed_roots)
 
         hooks = copy(x.hooks)
         for uh in update.hooks:
@@ -126,4 +131,5 @@ class Config:
         return Config(
             version, languages, markers, watch_list, ignore_list,
             annotation_format, annotation, use_line_directives,
-            namespace_default, namespace, hooks, hook, brei, tangle_root)
+            namespace_default, namespace, hooks, hook, brei, tangle_root,
+            allowed_roots)

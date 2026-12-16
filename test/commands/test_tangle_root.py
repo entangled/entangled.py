@@ -19,9 +19,12 @@ print("hello")
 """.lstrip()
 
 
-def config(tangle_root: str) -> str:
-    # A TOML literal string, so that Windows backslashes are not escapes.
-    return f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{tangle_root}'\n"
+def config(tangle_root: str, allowed_root: str | None = None) -> str:
+    # TOML literal strings, so that Windows backslashes are not escapes.
+    result = f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{tangle_root}'\n"
+    if allowed_root is not None:
+        result += f"allowed_roots = ['{allowed_root}']\n"
+    return result
 
 
 def edit(path: Path, old: str, new: str):
@@ -53,7 +56,7 @@ def test_tangle_root_outside_cwd(tmp_path: Path):
     project = tmp_path / "project"
     out = tmp_path / "out"
     project.mkdir()
-    (project / "entangled.toml").write_text(config(str(out)))
+    (project / "entangled.toml").write_text(config(str(out), str(out)))
     (project / "doc.md").write_text(DOC_MD)
     with chdir(project):
         run_sync()
@@ -74,10 +77,13 @@ def test_tangle_root_outside_cwd(tmp_path: Path):
         assert ws.filter(Change.modified, str(project / "doc.md"))
         assert not ws.filter(Change.modified, str(project / ".entangled" / "filedb.json"))
 
-        # Removing the target from the markdown deletes the orphan.
+        # Removing the target from the markdown makes it an orphan. Outside
+        # the project it is no longer managed, but not deleted (issue #120).
         (project / "doc.md").write_text("nothing here\n")
         run_sync()
-        assert not target.exists()
+        assert target.exists()
+        db = json.loads((project / ".entangled" / "filedb.json").read_text())
+        assert target.as_posix() not in db["targets"]
         assert watch_set().dirs == (project,)
 
 
@@ -88,7 +94,7 @@ def test_watch_set_collapses_nested_dirs(tmp_path: Path):
     project = tmp_path / "project"
     out = tmp_path / "out"
     project.mkdir()
-    (project / "entangled.toml").write_text(config(str(out)))
+    (project / "entangled.toml").write_text(config(str(out), str(out)))
     (project / "doc.md").write_text(DOC_MD + """
 ```python
 #| file: top.py

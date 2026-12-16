@@ -19,7 +19,13 @@ def tree_from_files(files: Iterable[Path]):
     dirs = {Path("."): tree}
     for f in sorted(files):
         for p in reversed(f.parents):
-            if p not in dirs:
+            if p in dirs:
+                continue
+            if p.parent == p:
+                # The anchor of an absolute path (outside the working
+                # directory) starts a tree of its own under the root.
+                dirs[p] = tree.add(str(p), style="repr.path")
+            else:
                 dirs[p] = dirs[p.parent].add(p.name, style="repr.path")
         _ = dirs[f.parent].add(f.name, style="repr.filename")
     return tree
