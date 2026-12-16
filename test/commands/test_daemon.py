@@ -157,7 +157,8 @@ def test_daemon_tangle_root_outside_cwd(tmp_path: Path):
     out = tmp_path / "out"
     project.mkdir()
     (project / "entangled.toml").write_text(
-        f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{out}'\n")
+        f"version = \"2.4\"\nstyle = \"basic\"\ntangle_root = '{out}'\n"
+        f"allowed_roots = ['{out}']\n")
     target = out / "src" / "hello.py"
     with chdir(project):
         configure(debug=True)

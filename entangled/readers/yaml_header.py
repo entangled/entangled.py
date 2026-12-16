@@ -45,10 +45,17 @@ def get_config(header: object) -> ConfigUpdate | None:
         if "entangled" not in header:
             return None
         try:
-            return msgspec.convert(header.get("entangled", None), ConfigUpdate)
+            update = msgspec.convert(header.get("entangled", None), ConfigUpdate)
         except msgspec.ValidationError as e:
             logging.error(e)
             raise HelpfulUserError("unable to read config")
+        if update.allowed_roots is not None:
+            # A document may not grant itself permission to write outside
+            # the project.
+            raise HelpfulUserError(
+                "`allowed_roots` can only be set in `entangled.toml` or "
+                "`pyproject.toml`, not in a Markdown header")
+        return update
 
     elif header is None:
         return None

@@ -9,6 +9,7 @@ from .sync import run_sync
 from .main import main
 from ..errors.user import UserError
 
+import rich_click as click
 import watchfiles
 
 
@@ -43,12 +44,13 @@ def watch_set() -> WatchSet:
     return WatchSet((cwd, *dirs), outside)
 
 
-def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
+def _watch(_stop_event: Event | None = None, _start_event: Event | None = None,
+           unsafe: bool = False):
     """Keep a loop running, watching for changes. This interface is separated
     from the CLI one, so that it can be tested using threading instead of
     subprocess."""
     log.debug("Running daemon")
-    run_sync()
+    run_sync(unsafe)
     ws = watch_set()
 
     if _start_event is not None:
@@ -62,7 +64,7 @@ def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
         for changes in watchfiles.watch(*ws.dirs, stop_event=_stop_event, watch_filter=ws.filter):
             log.debug(changes)
             try:
-                run_sync()
+                run_sync(unsafe)
             except UserError as e:
                 logger().error(e, exc_info=False)
             if (new_ws := watch_set()) != ws:
@@ -73,6 +75,8 @@ def _watch(_stop_event: Event | None = None, _start_event: Event | None = None):
 
 
 @main.command()
-def watch():
+@click.option("--unsafe", is_flag=True,
+              help="allow writing outside the project directory for this run")
+def watch(*, unsafe: bool = False):
     """Keep a loop running, watching for changes."""
-    _watch()
+    _watch(unsafe=unsafe)

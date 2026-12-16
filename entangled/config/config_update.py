@@ -28,6 +28,9 @@ class ConfigUpdate(Struct):
         hook: merged with `|` operator (overrides one deep).
         brei: overrides (TODO: implement merge, requires updating Brei).
         tangle_root: overrides; a leading `~` is expanded to the home directory.
+        allowed_roots: overrides; directories outside the project that may be
+            written to. Only accepted in `entangled.toml` or `pyproject.toml`,
+            never in a Markdown header.
     """
     version: str
     style: DocumentStyle | None = None
@@ -46,6 +49,7 @@ class ConfigUpdate(Struct):
     hook: dict[str, object] | None = None
     brei: Program | None = None
     tangle_root: str | None = None
+    allowed_roots: list[str] | None = None
 
 
 prefab_config: dict[DocumentStyle, ConfigUpdate] = {

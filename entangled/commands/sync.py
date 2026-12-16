@@ -8,6 +8,8 @@ from .main import main
 
 import logging
 
+import rich_click as click
+
 
 class Action(Enum):
     NOTHING = 0
@@ -40,8 +42,8 @@ def sync_action(doc: Document) -> Action:
         return Action.NOTHING
 
 
-def tangle(doc: Document):
-    with transaction() as t:
+def tangle(doc: Document, unsafe: bool = False):
+    with transaction(guard=doc.guard(unsafe)) as t:
         doc.load(t)
         doc.tangle(t)
         t.clear_orphans()
@@ -49,33 +51,35 @@ def tangle(doc: Document):
             h.post_tangle(doc.reference_map)
 
 
-def stitch(doc: Document):
-    with transaction() as t:
+def stitch(doc: Document, unsafe: bool = False):
+    with transaction(guard=doc.guard(unsafe)) as t:
         doc.load(t)
         doc.load_all_code(t)
         doc.stitch(t)
-    with transaction() as t:
+    with transaction(guard=doc.guard(unsafe)) as t:
         doc.tangle(t)
         for h in doc.context.all_hooks:
             h.post_tangle(doc.reference_map)
 
 
-def run_sync():
+def run_sync(unsafe: bool = False):
     doc = Document()
     match sync_action(doc):
         case Action.TANGLE:
             logging.info("Tangling.")
-            tangle(doc)
+            tangle(doc, unsafe)
 
         case Action.STITCH:
             logging.info("Stitching.")
-            stitch(doc)
+            stitch(doc, unsafe)
 
         case Action.NOTHING:
             pass
 
 
 @main.command()
-def sync():
+@click.option("--unsafe", is_flag=True,
+              help="allow writing outside the project directory for this run")
+def sync(*, unsafe: bool = False):
     """Be smart wether to tangle or stich"""
-    run_sync()
+    run_sync(unsafe)

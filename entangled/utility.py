@@ -25,8 +25,13 @@ def localize_path(path: Path) -> Path:
 
     The working directory is compared both as reported and resolved, since
     canonical paths (such as the tangle root) may spell it differently, e.g.
-    through symlinks or Windows 8.3 short names."""
+    through symlinks or Windows 8.3 short names.
+
+    An absolute path containing `..` is resolved first, so that a path
+    leaving the working directory is never shown relative to it."""
     if path.is_absolute():
+        if ".." in path.parts:
+            path = path.resolve()
         cwd = Path.cwd()
         for base in (cwd, cwd.resolve()):
             if path.is_relative_to(base):
