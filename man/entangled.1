@@ -314,6 +314,13 @@ See STYLES.
 \f[CR]languages\f[R]
 (\f[CR]list[Language]\f[R]) additional language settings.
 .TP
+\f[CR]default_language\f[R]
+(\f[CR]string\f[R]) (default: none) the language identifier assumed for
+code blocks that don\(cqt name a language, for example
+\f[CR]default_language = \(dqlean\(dq\f[R].
+Without it, such code blocks have no language and cannot be tangled with
+annotations.
+.TP
 \f[CR]markers\f[R]
 (\f[CR]Markers\f[R]) override marker expressions for extracting code
 blocks.
