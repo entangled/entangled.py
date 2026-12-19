@@ -250,6 +250,10 @@ Configuration should match the following scheme:
 
 : (`list[Language]`) additional language settings.
 
+`default_language`
+
+: (`string`) (default: none) the language identifier assumed for code blocks that don't name a language, for example `default_language = "lean"`. Without it, such code blocks have no language and cannot be tangled with annotations.
+
 `markers`
 
 : (`Markers`) override marker expressions for extracting code blocks.

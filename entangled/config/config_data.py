@@ -57,6 +57,9 @@ class Config:
             Defaults to the current working directory.
         allowed_roots: Canonical directories outside the project that may be
             written to.
+        default_language: Identifier of the language assumed for code blocks
+            that have no language class. `None` (the default) means such
+            code blocks have no language.
     """
     version: Version = Version((2, 0))
     languages: dict[str, Language] = field(default_factory=lambda: {
@@ -79,6 +82,7 @@ class Config:
     brei: Program = field(default_factory=Program)
     tangle_root: Path = field(default_factory=Path.cwd)
     allowed_roots: tuple[Path, ...] = ()
+    default_language: str | None = None
 
     def get_language(self, lang_id: str) -> Language | None:
         return self.languages.get(lang_id, None)
@@ -118,6 +122,8 @@ class Config:
             else canonical_tangle_root(update.tangle_root)
         allowed_roots = x.allowed_roots if update.allowed_roots is None \
             else tuple(Path(r).expanduser().resolve() for r in update.allowed_roots)
+        default_language = x.default_language if update.default_language is None \
+            else update.default_language
 
         hooks = copy(x.hooks)
         for uh in update.hooks:
@@ -132,4 +138,4 @@ class Config:
             version, languages, markers, watch_list, ignore_list,
             annotation_format, annotation, use_line_directives,
             namespace_default, namespace, hooks, hook, brei, tangle_root,
-            allowed_roots)
+            allowed_roots, default_language)

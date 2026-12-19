@@ -31,6 +31,8 @@ class ConfigUpdate(Struct):
         allowed_roots: overrides; directories outside the project that may be
             written to. Only accepted in `entangled.toml` or `pyproject.toml`,
             never in a Markdown header.
+        default_language: overrides; language identifier assumed for code
+            blocks that don't specify a language.
     """
     version: str
     style: DocumentStyle | None = None
@@ -50,6 +52,7 @@ class ConfigUpdate(Struct):
     brei: Program | None = None
     tangle_root: str | None = None
     allowed_roots: list[str] | None = None
+    default_language: str | None = None
 
 
 prefab_config: dict[DocumentStyle, ConfigUpdate] = {

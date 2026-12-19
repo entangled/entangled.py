@@ -47,5 +47,6 @@ languages = [
     Language("Go", ["go", "golang"], Comment("//")),
     Language("R", ["r", "rlang"], Comment("#")),
     Language("Nix", ["nix"], Comment("#")),
+    Language("Lean", ["lean"], Comment("--")),
     Language("Markdown", ["markdown", "md"], Comment("<!--", "-->")),
 ]

@@ -76,7 +76,7 @@ def code_block(config: Config) -> Reader[RawContent, bool]:
         namespace = _namespace(config, block.origin)
         indent = block.open_match["indent"]
         properties = read_properties(block.open_match["properties"])
-        language_class = first(get_classes(properties))
+        language_class = first(get_classes(properties)) or config.default_language
         language = config.get_language(language_class) if language_class else None
         if language_class and not language:
             log.warning(f"`{block.origin}`: language `{language_class}` unknown.")
