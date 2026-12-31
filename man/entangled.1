@@ -660,6 +660,24 @@ If a code block starts with a line containing the string
 \(lqSPDX\-License\-Identifier\(rq.
 That line is put above the first annotation comment, similar to the
 \f[CR]shebang\f[R] hook.
+.SS Header
+Alternatively, a generic \f[CR]header\f[R] attribute can be supplied.
+Example:
+.IP
+.EX
+Valid XML starts with a \f[BI]\(ga<?xml ... ?>\(ga\f[R] line.
+
+\f[BI]\(ga\(ga\(ga {.xml file=test.xml header=1}\f[R]
+\f[BI]<?xml version=\(dq1.0\(dq encoding=\(dqUTF\-8\(dq?>\f[R]
+\f[BI]<<body>>\f[R]
+\f[BI]\(ga\(ga\(ga\f[R]
+
+\f[BI]\(ga\(ga\(ga {.xml #body}\f[R]
+\f[BI]<message>\f[R]
+\f[BI]  Hello, World!\f[R]
+\f[BI]</message>\f[R]
+\f[BI]\(ga\(ga\(ga\f[R]
+.EE
 .SH SERVER
 Entangled v2.5 includes a live\-reloading web server for rendered
 documentation.

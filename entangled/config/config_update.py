@@ -59,11 +59,11 @@ prefab_config: dict[DocumentStyle, ConfigUpdate] = {
     DocumentStyle.DEFAULT: ConfigUpdate(
         version = "2.0",
         markers = default_markers,
-        hooks = ["shebang"]
+        hooks = ["shebang", "header"]
     ),
     DocumentStyle.BASIC: ConfigUpdate(
         version = "2.4",
         markers = basic_markers,
-        hooks = ["quarto_attributes", "spdx_license", "shebang", "repl", "brei"]
+        hooks = ["quarto_attributes", "spdx_license", "shebang", "header", "repl", "brei"]
     )
 }

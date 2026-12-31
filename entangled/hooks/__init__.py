@@ -2,7 +2,7 @@ import logging
 from importlib.metadata import entry_points
 
 from .base import HookBase, PrerequisitesFailed
-from . import build, docs, task, quarto_attributes, shebang, spdx_license, repl
+from . import build, docs, task, quarto_attributes, shebang, spdx_license, repl, header
 from ..config import Config
 from typing import TypeVar
 import msgspec
@@ -19,6 +19,7 @@ hooks: dict[str, type[HookBase]] = {
     "build": build.Hook,
     "docs": docs.Hook,
     "brei": task.Hook,
+    "header": header.Hook,
     "repl": repl.Hook,
     "shebang": shebang.Hook,
     "spdx_license": spdx_license.Hook,

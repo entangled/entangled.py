@@ -541,6 +541,26 @@ SPDX License
 
 If a code block starts with a line containing the string "SPDX-License-Identifier". That line is put above the first annotation comment, similar to the `shebang` hook.
 
+Header
+------
+
+Alternatively, a generic `header` attribute can be supplied. Example:
+
+~~~markdown
+Valid XML starts with a `<?xml ... ?>` line.
+
+``` {.xml file=test.xml header=1}
+<?xml version="1.0" encoding="UTF-8"?>
+<<body>>
+```
+
+``` {.xml #body}
+<message>
+  Hello, World!
+</message>
+```
+~~~
+
 SERVER
 ======
 
