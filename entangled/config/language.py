@@ -49,4 +49,5 @@ languages = [
     Language("Nix", ["nix"], Comment("#")),
     Language("Lean", ["lean"], Comment("--")),
     Language("Markdown", ["markdown", "md"], Comment("<!--", "-->")),
+    Language("XML", ["xml", "svg", "html"], Comment("<!--", "-->"))
 ]
